@@ -73,8 +73,8 @@ const tickets = <String, IconData>{
   'Refueling': Icons.local_gas_station_rounded,
   'Maintenance préventive': Icons.build_circle_outlined,
   'Maintenance curative': Icons.handyman_outlined,
-  'Commissioning nouveau site': Icons.add_location_alt_outlined,
-  'Commissioning ancien site': Icons.settings_input_antenna_rounded,
+  'Commissioning (nouveau site)': Icons.add_location_alt_outlined,
+  'Commissioning (ancien site)': Icons.settings_input_antenna_rounded,
 };
 
 /// Site + FME(s) responsables, lus dans assets/sites.txt (format : SITE|FME1;FME2).
