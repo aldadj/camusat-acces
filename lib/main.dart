@@ -236,7 +236,7 @@ class AccessForm extends StatefulWidget {
 
 class _AccessFormState extends State<AccessForm> {
   static const _rowH = 46.0;
-  static const _visibleRows = 4;
+  static const _visibleRows = 2;
 
   List<String> _sites = [];
   List<String> _fmes = [];
@@ -287,10 +287,10 @@ class _AccessFormState extends State<AccessForm> {
   bool get _motifOk => _motif.text.trim().isNotEmpty;
   bool get _ticketOk => _ticket != null;
   bool get _etaOk => _eta.text.trim().isNotEmpty;
-  bool get _vehOk => _vehicule.text.trim().isNotEmpty;
-  int get _doneCount => [_siteOk, _fmeOk, _motifOk, _ticketOk, _etaOk, _vehOk]
-      .where((e) => e)
-      .length;
+  // Champs obligatoires : site, FME, motif, ticket, ETA (le véhicule est facultatif)
+  static const _requiredCount = 5;
+  int get _doneCount =>
+      [_siteOk, _fmeOk, _motifOk, _ticketOk, _etaOk].where((e) => e).length;
 
   String get _today {
     final d = DateTime.now();
@@ -300,6 +300,7 @@ class _AccessFormState extends State<AccessForm> {
 
   String _compose() {
     final techs = _fmes.where(_selectedFmes.contains).join(', ');
+    final veh = _vehicule.text.trim();
     return "Demande d'accès\n"
         'Société : camusat\n'
         'Site : ${_siteCtrl.text.trim()}\n'
@@ -307,7 +308,7 @@ class _AccessFormState extends State<AccessForm> {
         'Motif : ${_motif.text.trim()}\n'
         'Ticket : ${_ticket ?? ''}\n'
         'ETA : ${_eta.text.trim()} min\n'
-        'Véhicule : ${_vehicule.text.trim()}\n'
+        '${veh.isEmpty ? '' : 'Véhicule : $veh\n'}'
         'Date : $_today';
   }
 
@@ -318,7 +319,6 @@ class _AccessFormState extends State<AccessForm> {
     if (!_motifOk) missing.add('le motif');
     if (!_ticketOk) missing.add('le ticket');
     if (!_etaOk) missing.add("l'ETA");
-    if (!_vehOk) missing.add('le véhicule');
     if (missing.isNotEmpty) {
       _snack('À renseigner : ${missing.join(', ')}', error: true);
       return null;
@@ -447,7 +447,7 @@ class _AccessFormState extends State<AccessForm> {
 
   // En-tête marine avec logo, titre et progression
   Widget _hero() {
-    final progress = _doneCount / 6;
+    final progress = _doneCount / _requiredCount;
     return Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
@@ -530,7 +530,7 @@ class _AccessFormState extends State<AccessForm> {
                       Padding(
                         padding: const EdgeInsets.only(right: 8),
                         child: Text(
-                          '$_doneCount/6',
+                          '$_doneCount/$_requiredCount',
                           style: const TextStyle(
                               color: Colors.white,
                               fontWeight: FontWeight.w700),
@@ -840,7 +840,7 @@ class _AccessFormState extends State<AccessForm> {
     return Section(
       step: 3,
       title: 'Détails de la mission',
-      done: _motifOk && _etaOk && _vehOk,
+      done: _motifOk && _etaOk,
       child: Column(
         children: [
           TextField(
@@ -876,6 +876,7 @@ class _AccessFormState extends State<AccessForm> {
                   textCapitalization: TextCapitalization.characters,
                   decoration: const InputDecoration(
                     labelText: 'Véhicule',
+                    hintText: 'facultatif',
                     prefixIcon:
                         Icon(Icons.directions_car_outlined, color: kNavy2),
                   ),
@@ -995,14 +996,14 @@ class _AccessFormState extends State<AccessForm> {
 
   // Barre d'actions fixe en bas
   Widget _actionBar() {
-    final ready = _doneCount == 6;
+    final ready = _doneCount == _requiredCount;
     return Container(
       decoration: const BoxDecoration(
         color: Colors.white,
         border: Border(top: BorderSide(color: kBorder)),
         boxShadow: [
           BoxShadow(
-              color: Color(0x140B1F3A), blurRadius: 16, offset: Offset(0, -4)),
+              color: Color(0x100B1F3A), blurRadius: 8, offset: Offset(0, -2)),
         ],
       ),
       child: SafeArea(
@@ -1012,43 +1013,31 @@ class _AccessFormState extends State<AccessForm> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 680),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
               child: Row(
                 children: [
                   _iconAction(Icons.copy_rounded, 'Copier', _copy),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 6),
                   _iconAction(Icons.ios_share_rounded, 'Partager', _share),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: PressScale(
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 250),
-                        height: 50,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(14),
-                          boxShadow: ready
-                              ? const [
-                                  BoxShadow(
-                                    color: Color(0x551FA855),
-                                    blurRadius: 14,
-                                    offset: Offset(0, 5),
-                                  )
-                                ]
-                              : const [],
-                        ),
+                      child: SizedBox(
+                        height: 38,
                         child: FilledButton.icon(
                           style: FilledButton.styleFrom(
                             backgroundColor:
                                 ready ? kWhatsApp : const Color(0xFF8FA3B8),
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
                             shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14)),
+                                borderRadius: BorderRadius.circular(10)),
                           ),
                           onPressed: _whatsapp,
-                          icon: const Icon(Icons.send_rounded, size: 20),
+                          icon: const Icon(Icons.send_rounded, size: 16),
                           label: const Text(
                             'Envoyer sur WhatsApp',
                             style: TextStyle(
-                                fontSize: 15, fontWeight: FontWeight.w700),
+                                fontSize: 13, fontWeight: FontWeight.w700),
                           ),
                         ),
                       ),
@@ -1070,14 +1059,15 @@ class _AccessFormState extends State<AccessForm> {
         child: OutlinedButton(
           onPressed: onTap,
           style: OutlinedButton.styleFrom(
-            minimumSize: const Size(50, 50),
+            minimumSize: const Size(38, 38),
+            fixedSize: const Size(38, 38),
             padding: EdgeInsets.zero,
             foregroundColor: kNavy,
-            side: const BorderSide(color: kBorder, width: 1.4),
+            side: const BorderSide(color: kBorder, width: 1.2),
             shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           ),
-          child: Icon(icon, size: 21),
+          child: Icon(icon, size: 18),
         ),
       ),
     );
