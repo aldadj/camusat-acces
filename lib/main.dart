@@ -73,8 +73,41 @@ const tickets = <String, IconData>{
   'Refueling': Icons.local_gas_station_rounded,
   'Maintenance préventive': Icons.build_circle_outlined,
   'Maintenance curative': Icons.handyman_outlined,
-  'Commissioning': Icons.rocket_launch_outlined,
+  'Commissioning nouveau site': Icons.add_location_alt_outlined,
+  'Commissioning ancien site': Icons.settings_input_antenna_rounded,
 };
+
+/// Site + FME(s) responsables, lus dans assets/sites.txt (format : SITE|FME1;FME2).
+class SiteEntry {
+  SiteEntry(this.name, this.fmes);
+  final String name;
+  final List<String> fmes;
+}
+
+String _siteKey(String s) => s.replaceAll(RegExp(r'\s+'), ' ').trim().toLowerCase();
+
+Future<List<SiteEntry>> _loadSites(String path) async {
+  final raw = await rootBundle.loadString(path);
+  final seen = <String>{};
+  final out = <SiteEntry>[];
+  for (final line in raw.split('\n')) {
+    final l = line.trim();
+    if (l.isEmpty) continue;
+    final i = l.indexOf('|');
+    final name = (i < 0 ? l : l.substring(0, i)).replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (name.isEmpty || !seen.add(_siteKey(name))) continue;
+    final fmes = i < 0
+        ? <String>[]
+        : l
+            .substring(i + 1)
+            .split(';')
+            .map((e) => e.replaceAll(RegExp(r'\s+'), ' ').trim())
+            .where((e) => e.isNotEmpty)
+            .toList();
+    out.add(SiteEntry(name, fmes));
+  }
+  return out;
+}
 
 Future<List<String>> _loadList(String path) async {
   final raw = await rootBundle.loadString(path);
@@ -238,9 +271,14 @@ class _AccessFormState extends State<AccessForm> {
   static const _rowH = 46.0;
   static const _visibleRows = 2;
 
-  List<String> _sites = [];
+  List<SiteEntry> _sites = [];
+  final Map<String, SiteEntry> _siteByKey = {};
   List<String> _fmes = [];
   bool _loading = true;
+
+  // Site dont les FME ont été cochés automatiquement
+  String? _appliedSite;
+  List<String> _siteFmes = [];
 
   final _siteCtrl = TextEditingController();
   final _siteFocus = FocusNode();
@@ -251,22 +289,52 @@ class _AccessFormState extends State<AccessForm> {
   final _fmeScroll = ScrollController();
 
   final Set<String> _selectedFmes = {};
-  String? _ticket;
+  final Set<String> _selectedTickets = {};
   String _fmeFilter = '';
   bool _showPreview = false;
 
   @override
   void initState() {
     super.initState();
-    Future.wait([_loadList('assets/sites.txt'), _loadList('assets/fme.txt')])
+    Future.wait([_loadSites('assets/sites.txt'), _loadList('assets/fme.txt')])
         .then((r) {
       if (!mounted) return;
       setState(() {
-        _sites = r[0];
-        _fmes = r[1];
+        _sites = r[0] as List<SiteEntry>;
+        for (final s in _sites) {
+          _siteByKey[_siteKey(s.name)] = s;
+        }
+        _fmes = r[1] as List<String>;
         _loading = false;
       });
     });
+  }
+
+  /// Coche automatiquement les FME du site choisi (modifiable ensuite à la main).
+  void _applySite(String text) {
+    final entry = _siteByKey[_siteKey(text)];
+    if (entry == null) {
+      // le texte ne correspond plus à un site connu : on retire l'aide, on garde les coches
+      if (_appliedSite != null) {
+        setState(() {
+          _appliedSite = null;
+          _siteFmes = [];
+        });
+      }
+      return;
+    }
+    if (_appliedSite == entry.name) return;
+    final known = entry.fmes.where(_fmes.contains).toList();
+    setState(() {
+      _appliedSite = entry.name;
+      _siteFmes = known;
+      _selectedFmes
+        ..clear()
+        ..addAll(known);
+      _fmeSearch.clear();
+      _fmeFilter = '';
+    });
+    if (_fmeScroll.hasClients) _fmeScroll.jumpTo(0);
   }
 
   @override
@@ -285,7 +353,7 @@ class _AccessFormState extends State<AccessForm> {
   bool get _siteOk => _siteCtrl.text.trim().isNotEmpty;
   bool get _fmeOk => _selectedFmes.isNotEmpty;
   bool get _motifOk => _motif.text.trim().isNotEmpty;
-  bool get _ticketOk => _ticket != null;
+  bool get _ticketOk => _selectedTickets.isNotEmpty;
   bool get _etaOk => _eta.text.trim().isNotEmpty;
   // Champs obligatoires : site, FME, motif, ticket, ETA (le véhicule est facultatif)
   static const _requiredCount = 5;
@@ -306,7 +374,7 @@ class _AccessFormState extends State<AccessForm> {
         'Site : ${_siteCtrl.text.trim()}\n'
         'Techniciens : $techs\n'
         'Motif : ${_motif.text.trim()}\n'
-        'Ticket : ${_ticket ?? ''}\n'
+        'Ticket : ${tickets.keys.where(_selectedTickets.contains).join(', ')}\n'
         'ETA : ${_eta.text.trim()} min\n'
         '${veh.isEmpty ? '' : 'Véhicule : $veh\n'}'
         'Date : $_today';
@@ -368,7 +436,9 @@ class _AccessFormState extends State<AccessForm> {
       _eta.clear();
       _vehicule.clear();
       _selectedFmes.clear();
-      _ticket = null;
+      _selectedTickets.clear();
+      _appliedSite = null;
+      _siteFmes = [];
       _fmeSearch.clear();
       _fmeFilter = '';
       _showPreview = false;
@@ -606,7 +676,8 @@ class _AccessFormState extends State<AccessForm> {
           if (q.isEmpty) return const Iterable<String>.empty();
           final starts = <String>[];
           final contains = <String>[];
-          for (final s in _sites) {
+          for (final e in _sites) {
+            final s = e.name;
             final n = _norm(s);
             if (n.startsWith(q)) {
               starts.add(s);
@@ -627,10 +698,17 @@ class _AccessFormState extends State<AccessForm> {
                 ? null
                 : IconButton(
                     icon: const Icon(Icons.close_rounded, size: 20),
-                    onPressed: () => setState(ctrl.clear),
+                    onPressed: () {
+                      ctrl.clear();
+                      setState(() {});
+                      _applySite('');
+                    },
                   ),
           ),
-          onChanged: (_) => setState(() {}),
+          onChanged: (v) {
+            setState(() {});
+            _applySite(v);
+          },
         ),
         optionsViewBuilder: (context, onSelected, options) => Align(
           alignment: Alignment.topLeft,
@@ -666,17 +744,27 @@ class _AccessFormState extends State<AccessForm> {
             ),
           ),
         ),
-        onSelected: (_) => setState(() {}),
+        onSelected: (v) {
+          setState(() {});
+          _applySite(v);
+        },
       );
     });
   }
 
   // 2 · Techniciens
   Widget _fmeSection() {
+    // Les FME du site choisi sont placés en tête de liste
+    final ordered = [
+      ..._siteFmes,
+      ..._fmes.where((n) => !_siteFmes.contains(n)),
+    ];
     final filtered = _fmeFilter.isEmpty
-        ? _fmes
-        : _fmes.where((n) => _norm(n).contains(_norm(_fmeFilter))).toList();
+        ? ordered
+        : ordered.where((n) => _norm(n).contains(_norm(_fmeFilter))).toList();
     final selected = _fmes.where(_selectedFmes.contains).toList();
+    final siteEntry =
+        _appliedSite == null ? null : _siteByKey[_siteKey(_appliedSite!)];
 
     return Section(
       step: 2,
@@ -705,6 +793,32 @@ class _AccessFormState extends State<AccessForm> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (siteEntry != null)
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: kTint,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(Icons.auto_awesome_rounded,
+                      size: 16, color: kNavy2),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _siteFmes.isEmpty
+                          ? 'Aucun FME associé à ${siteEntry.name} : choisissez-les ci-dessous.'
+                          : 'FME de ${siteEntry.name} cochés automatiquement. Vous pouvez décocher ou en ajouter d\'autres.',
+                      style: const TextStyle(fontSize: 12.5, height: 1.3),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           AnimatedSize(
             duration: const Duration(milliseconds: 250),
             curve: Curves.easeOut,
@@ -839,7 +953,7 @@ class _AccessFormState extends State<AccessForm> {
   Widget _detailsSection() {
     return Section(
       step: 3,
-      title: 'Détails de la mission',
+      title: "Détails de l'intervention",
       done: _motifOk && _etaOk,
       child: Column(
         children: [
@@ -894,13 +1008,13 @@ class _AccessFormState extends State<AccessForm> {
   Widget _ticketSection() {
     return Section(
       step: 4,
-      title: 'Type de ticket',
+      title: 'Type de ticket (plusieurs choix possibles)',
       done: _ticketOk,
       child: Wrap(
         spacing: 8,
         runSpacing: 8,
         children: tickets.entries.map((e) {
-          final on = _ticket == e.key;
+          final on = _selectedTickets.contains(e.key);
           return AnimatedContainer(
             duration: const Duration(milliseconds: 200),
             curve: Curves.easeOut,
@@ -922,7 +1036,11 @@ class _AccessFormState extends State<AccessForm> {
               borderRadius: BorderRadius.circular(12),
               onTap: () {
                 HapticFeedback.selectionClick();
-                setState(() => _ticket = on ? null : e.key);
+                setState(() {
+                  on
+                      ? _selectedTickets.remove(e.key)
+                      : _selectedTickets.add(e.key);
+                });
               },
               child: Padding(
                 padding:
