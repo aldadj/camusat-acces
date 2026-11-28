@@ -73,8 +73,8 @@ const tickets = <String, IconData>{
   'Refueling': Icons.local_gas_station_rounded,
   'Maintenance préventive': Icons.build_circle_outlined,
   'Maintenance curative': Icons.handyman_outlined,
-  'Commissioning (nouveau site)': Icons.add_location_alt_outlined,
-  'Commissioning (ancien site)': Icons.settings_input_antenna_rounded,
+  'Commissioning nouveau site': Icons.add_location_alt_outlined,
+  'Commissioning ancien site': Icons.settings_input_antenna_rounded,
 };
 
 /// Site + FME(s) responsables, lus dans assets/sites.txt (format : SITE|FME1;FME2).
@@ -520,12 +520,16 @@ class _AccessFormState extends State<AccessForm> {
     final progress = _doneCount / _requiredCount;
     return Container(
       decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [kNavy, kNavy2],
-        ),
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
+        border: Border(bottom: BorderSide(color: kBorder)),
+        boxShadow: [
+          BoxShadow(
+            color: Color(0x140B1F3A),
+            blurRadius: 16,
+            offset: Offset(0, 6),
+          ),
+        ],
       ),
       child: SafeArea(
         bottom: false,
@@ -534,79 +538,74 @@ class _AccessFormState extends State<AccessForm> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 680),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 12, 22),
+              padding: const EdgeInsets.fromLTRB(20, 10, 8, 16),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      TweenAnimationBuilder<double>(
-                        tween: Tween(begin: 0.7, end: 1),
-                        duration: const Duration(milliseconds: 800),
-                        curve: Curves.elasticOut,
-                        builder: (_, t, c) =>
-                            Transform.scale(scale: t, child: c),
-                        child: Image.asset('assets/images/logo.png',
-                            width: 84, height: 84),
-                      ),
-                      const SizedBox(width: 14),
-                      const Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              "Demande d'accès",
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 22,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: .2,
-                              ),
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: FadeSlide(
+                            child: Image.asset(
+                              'assets/images/header_logo.png',
+                              height: 40,
+                              fit: BoxFit.contain,
                             ),
-                            SizedBox(height: 4),
-                            Text(
-                              'Camusat · Intervention sur site',
-                              style: TextStyle(
-                                  color: Color(0xFFB8C7DD), fontSize: 13),
-                            ),
-                          ],
+                          ),
                         ),
                       ),
                       IconButton(
                         tooltip: 'Réinitialiser',
                         onPressed: _reset,
                         icon: const Icon(Icons.restart_alt_rounded,
-                            color: Colors.white),
+                            color: kNavy),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TweenAnimationBuilder<double>(
-                          tween: Tween(begin: 0, end: progress),
-                          duration: const Duration(milliseconds: 400),
-                          curve: Curves.easeOut,
-                          builder: (_, v, __) => LinearProgressIndicator(
-                            value: v,
-                            minHeight: 6,
-                            color: v >= 1 ? const Color(0xFF7CE3A1) : kAccent,
-                            backgroundColor: Colors.white24,
-                            borderRadius: BorderRadius.circular(8),
+                  const SizedBox(height: 14),
+                  const Text(
+                    "Demande d'accès",
+                    style: TextStyle(
+                      color: kNavy,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: .2,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  const Text(
+                    'Intervention sur site',
+                    style: TextStyle(color: kMuted, fontSize: 13),
+                  ),
+                  const SizedBox(height: 14),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 12),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: TweenAnimationBuilder<double>(
+                            tween: Tween(begin: 0, end: progress),
+                            duration: const Duration(milliseconds: 400),
+                            curve: Curves.easeOut,
+                            builder: (_, v, __) => LinearProgressIndicator(
+                              value: v,
+                              minHeight: 6,
+                              color: v >= 1 ? kWhatsApp : kAccent,
+                              backgroundColor: kTint,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: Text(
+                        const SizedBox(width: 12),
+                        Text(
                           '$_doneCount/$_requiredCount',
                           style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w700),
+                              color: kNavy, fontWeight: FontWeight.w700),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ],
               ),
