@@ -958,7 +958,7 @@ class _AccessFormState extends State<AccessForm> {
         children: [
           TextField(
             controller: _motif,
-            maxLines: 2,
+            maxLines: 1,
             textCapitalization: TextCapitalization.sentences,
             decoration: const InputDecoration(
               labelText: 'Motif',
@@ -966,7 +966,7 @@ class _AccessFormState extends State<AccessForm> {
             ),
             onChanged: (_) => setState(() {}),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           Row(
             children: [
               Expanded(
